@@ -41,6 +41,9 @@
   }
   .chip input{margin:0; accent-color:var(--brand)}
   .chip.on{border-color:var(--brand); background:var(--soft); color:var(--brand); font-weight:600}
+  .addkpi{display:flex; gap:8px; margin-top:10px}
+  .addkpi input{flex:1}
+  .addkpi button{white-space:nowrap}
   .qnum{
     display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
     border-radius:6px; background:var(--soft); color:var(--brand); font-size:12px; font-weight:700; margin-right:8px;
@@ -114,16 +117,12 @@
     </div>
     <div class="row" style="margin-top:12px">
       <div>
-        <label>Periode</label>
-        <input type="text" id="periode" readonly>
-      </div>
-      <div>
         <label>Urgensi <span class="req">*</span></label>
         <select id="urgensi">
           <option value="">— pilih —</option>
-          <option value="Tinggi">Tinggi — perlu keputusan minggu ini</option>
-          <option value="Sedang">Sedang — bisa ditunggu 2-3 minggu</option>
-          <option value="Rendah">Rendah — perbaikan proses jangka panjang</option>
+          <option value="Tinggi">Tinggi — sudah berdampak ke penjualan / pelanggan sekarang</option>
+          <option value="Sedang">Sedang — berisiko berdampak kalau dibiarkan</option>
+          <option value="Rendah">Rendah — belum berdampak, murni perbaikan proses</option>
         </select>
       </div>
     </div>
@@ -133,6 +132,11 @@
     <h2>KPI yang terdampak <span class="req">*</span></h2>
     <p class="hint">Pilih satu atau lebih. Ini yang membuat masalah bisa dibandingkan antar divisi.</p>
     <div class="chips" id="kpis"></div>
+    <div class="addkpi">
+      <input type="text" id="kpiBaru" placeholder="KPI lain — misal: OTIF pengiriman" maxlength="60">
+      <button type="button" id="kpiAdd">Tambah</button>
+    </div>
+    <p class="note">KPI yang kamu tambahkan sendiri akan diingat browser ini untuk laporan berikutnya.</p>
   </div>
 
   <div id="questions"></div>
@@ -197,7 +201,7 @@ var QUESTIONS = [
     hint:"Contoh: OOS 12% di channel modern trade, forecast bias +18% di kategori A, 3 hari delay kirim ke DC Surabaya." },
   { id:"upaya",     judul:"Sudah coba apa? Sekarang statusnya bagaimana?",
     hint:"Apa yang sudah kamu lakukan sendiri, dan kenapa belum selesai. Ini penting supaya tidak dibahas dari nol." },
-  { id:"keputusan", judul:"Butuh keputusan atau bantuan apa dari manager?",
+  { id:"keputusan", judul:"Butuh keputusan atau bantuan apa?",
     hint:"Sebutkan spesifik: keputusan apa, dari siapa, kapan dibutuhkan. Kalau tidak butuh apa pun, bilang saja." }
 ];
 
@@ -223,19 +227,71 @@ function el(tag, attrs, html){
   return n;
 }
 
-function renderKpi(){
+var CKEY = "lapor-hambatan-kpi-custom";
+var kpiSeq = 0;
+
+function customKpis(){
+  try{ return JSON.parse(localStorage.getItem(CKEY) || "[]"); }catch(e){ return []; }
+}
+function simpanCustom(list){
+  try{ localStorage.setItem(CKEY, JSON.stringify(list)); }catch(e){}
+}
+
+function syncKpi(){
   var box = document.getElementById("kpis");
-  KPI_LIST.forEach(function(name, i){
-    var lab = el("label", { "class":"chip", "for":"kpi"+i });
-    var cb = el("input", { type:"checkbox", id:"kpi"+i, value:name });
-    lab.appendChild(cb);
-    lab.appendChild(document.createTextNode(name));
-    cb.addEventListener("change", function(){
-      lab.className = "chip" + (cb.checked ? " on" : "");
-      state.kpi = [].slice.call(box.querySelectorAll("input:checked")).map(function(c){ return c.value; });
-      saveDraft();
+  state.kpi = [].slice.call(box.querySelectorAll("input:checked")).map(function(c){ return c.value; });
+  saveDraft();
+}
+
+function addChip(name, checked){
+  var box = document.getElementById("kpis");
+  var sudah = [].slice.call(box.querySelectorAll("input")).some(function(c){
+    return c.value.toLowerCase() === name.toLowerCase();
+  });
+  if(sudah){
+    // kalau sudah ada, cukup tandai
+    [].slice.call(box.querySelectorAll("input")).forEach(function(c){
+      if(c.value.toLowerCase() === name.toLowerCase() && checked){
+        c.checked = true; c.parentNode.className = "chip on";
+      }
     });
-    box.appendChild(lab);
+    syncKpi();
+    return false;
+  }
+  var id = "kpi" + (kpiSeq++);
+  var lab = el("label", { "class":"chip" + (checked ? " on" : ""), "for":id });
+  var cb = el("input", { type:"checkbox", id:id, value:name });
+  cb.checked = !!checked;
+  lab.appendChild(cb);
+  lab.appendChild(document.createTextNode(name));
+  cb.addEventListener("change", function(){
+    lab.className = "chip" + (cb.checked ? " on" : "");
+    syncKpi();
+  });
+  box.appendChild(lab);
+  return true;
+}
+
+function renderKpi(){
+  KPI_LIST.forEach(function(name){ addChip(name, false); });
+  customKpis().forEach(function(name){ addChip(name, false); });
+
+  var inp = document.getElementById("kpiBaru");
+  var btn = document.getElementById("kpiAdd");
+  function tambah(){
+    var v = inp.value.trim().replace(/\s+/g, " ");
+    if(v.length < 3){ inp.focus(); return; }
+    var baru = addChip(v, true);
+    if(baru){
+      var list = customKpis();
+      if(list.indexOf(v) < 0){ list.push(v); simpanCustom(list); }
+    }
+    inp.value = "";
+    syncKpi();
+  }
+  btn.addEventListener("click", tambah);
+  inp.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); tambah(); }
   });
 }
 
@@ -291,10 +347,7 @@ function loadDraft(){
   try{ d = JSON.parse(localStorage.getItem(DKEY) || "null"); }catch(e){ return; }
   if(!d) return;
   set("nama", d.nama); set("divisi", d.divisi); set("urgensi", d.urgensi); set("catatan", d.catatan);
-  (d.kpi || []).forEach(function(name){
-    var cb = [].slice.call(document.querySelectorAll("#kpis input")).filter(function(c){ return c.value === name; })[0];
-    if(cb){ cb.checked = true; cb.parentNode.className = "chip on"; }
-  });
+  (d.kpi || []).forEach(function(name){ addChip(name, true); });
   state.kpi = d.kpi || [];
   QUESTIONS.forEach(function(q){
     var t = (d.texts || {})[q.id] || "";
@@ -497,7 +550,6 @@ document.getElementById("send").addEventListener("click", function(){
     dikirim: new Date().toISOString(),
     nama: val("nama"),
     divisi: val("divisi"),
-    periode: val("periode"),
     urgensi: val("urgensi"),
     kpi: state.kpi,
     catatan: val("catatan"),
@@ -537,8 +589,10 @@ document.getElementById("send").addEventListener("click", function(){
 });
 
 function fallbackDownload(payload){
-  var name = "lapor-" + (payload.periode || "").replace(/\W+/g, "") + "-" +
-             payload.divisi.replace(/\W+/g, "") + "-" + payload.nama.replace(/\W+/g, "_") + ".json";
+  var d = new Date();
+  var tgl = d.getFullYear() + ("0"+(d.getMonth()+1)).slice(-2) + ("0"+d.getDate()).slice(-2);
+  var name = "lapor-" + tgl + "-" + payload.divisi.replace(/\W+/g, "") + "-" +
+             payload.nama.replace(/\W+/g, "_") + ".json";
   var blob = new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" });
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -559,18 +613,7 @@ function finish(msg){
 /* ============================================================
    INIT
    ============================================================ */
-function isoWeek(d){
-  var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  var day = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - day);
-  var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  return { w: Math.ceil((((t - y0) / 86400000) + 1) / 7), y: t.getUTCFullYear() };
-}
-
 (function init(){
-  var wk = isoWeek(new Date());
-  document.getElementById("periode").value = "W" + (wk.w < 10 ? "0" : "") + wk.w + " " + wk.y;
-
   renderKpi();
   renderQuestions();
   loadDraft();
