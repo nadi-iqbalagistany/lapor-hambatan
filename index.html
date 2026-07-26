@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lapor Hambatan — Supply Chain</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#ffffff; --ink:#14181f; --muted:#6b7280;
+    --line:#e3e6ea; --brand:#1f4ed8; --brand-ink:#ffffff;
+    --rec:#d92d20; --ok:#067647; --warn:#b54708; --soft:#f0f3fb;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:0 0 96px;
+  }
+  .wrap{max-width:720px; margin:0 auto; padding:0 16px}
+  header{background:var(--brand); color:#fff; padding:22px 0 20px; margin-bottom:18px}
+  header .wrap{display:block}
+  header h1{margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.01em}
+  header p{margin:0; font-size:13.5px; opacity:.85}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px}
+  .card h2{margin:0 0 2px; font-size:15px; font-weight:700}
+  .card .hint{margin:0 0 12px; font-size:13px; color:var(--muted)}
+  label{display:block; font-size:13px; font-weight:600; margin:0 0 6px}
+  .row{display:flex; gap:10px; flex-wrap:wrap}
+  .row > div{flex:1 1 160px}
+  input[type=text], select, textarea{
+    width:100%; font:inherit; font-size:15px; color:var(--ink); background:#fff;
+    border:1px solid var(--line); border-radius:10px; padding:10px 12px; outline:none;
+  }
+  input[type=text]:focus, select:focus, textarea:focus{border-color:var(--brand); box-shadow:0 0 0 3px rgba(31,78,216,.12)}
+  textarea{min-height:104px; resize:vertical; line-height:1.55}
+  .chips{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line);
+    background:#fff; border-radius:999px; padding:7px 12px; font-size:13px; cursor:pointer; user-select:none;
+  }
+  .chip input{margin:0; accent-color:var(--brand)}
+  .chip.on{border-color:var(--brand); background:var(--soft); color:var(--brand); font-weight:600}
+  .qnum{
+    display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
+    border-radius:6px; background:var(--soft); color:var(--brand); font-size:12px; font-weight:700; margin-right:8px;
+  }
+  .qhead{display:flex; align-items:flex-start}
+  .qhead > div{flex:1}
+  .ctrl{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 10px}
+  button{font:inherit; cursor:pointer; border-radius:10px; border:1px solid var(--line); background:#fff; padding:10px 14px; font-size:14px; font-weight:600}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  .btn-rec{background:var(--rec); border-color:var(--rec); color:#fff; display:inline-flex; align-items:center; gap:8px}
+  .btn-rec.stop{background:#14181f; border-color:#14181f}
+  .dot{width:9px; height:9px; border-radius:50%; background:#fff}
+  .btn-rec.stop .dot{animation:blink 1s steps(2,start) infinite}
+  @keyframes blink{50%{opacity:.15}}
+  .timer{font-variant-numeric:tabular-nums; font-size:13.5px; color:var(--muted); font-weight:600}
+  .status{font-size:12.5px; color:var(--muted)}
+  .status.live{color:var(--rec); font-weight:600}
+  audio{width:100%; margin-top:10px; height:38px}
+  .interim{color:var(--muted); font-style:italic}
+  .bar{
+    position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line);
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom)); z-index:20;
+  }
+  .bar .wrap{display:flex; gap:10px; align-items:center; padding:0 16px}
+  .bar .prog{flex:1; font-size:13px; color:var(--muted)}
+  .btn-send{background:var(--brand); border-color:var(--brand); color:var(--brand-ink); padding:12px 20px}
+  .note{font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.5}
+  .alert{border-radius:10px; padding:11px 13px; font-size:13.5px; margin-bottom:14px; line-height:1.5}
+  .alert.warn{background:#fffaeb; border:1px solid #fedf89; color:#93370d}
+  .alert.err{background:#fef3f2; border:1px solid #fecdca; color:#912018}
+  .alert.ok{background:#ecfdf3; border:1px solid #abefc6; color:#067647}
+  .done{text-align:center; padding:40px 20px}
+  .done .tick{width:56px; height:56px; border-radius:50%; background:#ecfdf3; color:var(--ok); display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 16px}
+  .done h2{margin:0 0 8px; font-size:19px}
+  .done p{color:var(--muted); font-size:14px; margin:0 0 20px}
+  .hide{display:none !important}
+  .req{color:var(--rec)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Lapor Hambatan Mingguan</h1>
+    <p>Supply Chain — Demand · Supply · Distribution · Merchandising</p>
+  </div>
+</header>
+
+<div class="wrap" id="app">
+
+  <div class="alert warn hide" id="browserWarn"></div>
+
+  <div class="card">
+    <h2>Identitas</h2>
+    <p class="hint">Diisi sekali, otomatis diingat browser kamu.</p>
+    <div class="row">
+      <div>
+        <label>Nama <span class="req">*</span></label>
+        <input type="text" id="nama" placeholder="Nama lengkap" autocomplete="name">
+      </div>
+      <div>
+        <label>Divisi <span class="req">*</span></label>
+        <select id="divisi">
+          <option value="">— pilih —</option>
+          <option>Demand Planner</option>
+          <option>Supply Planner</option>
+          <option>Distribution Planner</option>
+          <option>Merchandising</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label>Periode</label>
+        <input type="text" id="periode" readonly>
+      </div>
+      <div>
+        <label>Urgensi <span class="req">*</span></label>
+        <select id="urgensi">
+          <option value="">— pilih —</option>
+          <option value="Tinggi">Tinggi — perlu keputusan minggu ini</option>
+          <option value="Sedang">Sedang — bisa ditunggu 2-3 minggu</option>
+          <option value="Rendah">Rendah — perbaikan proses jangka panjang</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>KPI yang terdampak <span class="req">*</span></h2>
+    <p class="hint">Pilih satu atau lebih. Ini yang membuat masalah bisa dibandingkan antar divisi.</p>
+    <div class="chips" id="kpis"></div>
+  </div>
+
+  <div id="questions"></div>
+
+  <div class="card">
+    <h2>Catatan tambahan</h2>
+    <p class="hint">Opsional — data, nomor SKU, nama supplier, atau apa pun yang perlu dilampirkan.</p>
+    <textarea id="catatan" style="min-height:72px" placeholder="Opsional"></textarea>
+  </div>
+
+  <div class="alert err hide" id="sendErr"></div>
+  <p class="note">
+    Rekaman dan transkrip dikirim langsung ke arsip tim. Isi laporan hanya dibaca oleh manager Supply Chain
+    dan dipakai untuk memetakan hambatan proses — bukan untuk menilai orang.
+  </p>
+</div>
+
+<div class="wrap done hide" id="doneView">
+  <div class="tick">&#10003;</div>
+  <h2>Laporan terkirim</h2>
+  <p id="doneMsg">Terima kasih. Rekap dan tindak lanjut akan dibagikan pada rekap mingguan.</p>
+  <button onclick="location.reload()">Kirim laporan lain</button>
+</div>
+
+<div class="bar" id="bar">
+  <div class="wrap">
+    <div class="prog" id="prog">0 dari 4 pertanyaan terisi</div>
+    <button class="btn-send" id="send">Kirim laporan</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   KONFIGURASI — ganti bagian ini saja
+   ============================================================ */
+var CONFIG = {
+  // URL Web App Google Apps Script — sudah tersambung.
+  // Kalau dikosongkan, laporan ter-download sebagai file .json sebagai cadangan.
+  ENDPOINT: "https://script.google.com/macros/s/AKfycbw7_-K9Xnkr_QoN6tXr5ibkgdcsVSXlqrNR5lByGHRD0DqJECwypkfqmliLrs1MyDMLmg/exec",
+
+  MAX_DETIK: 180,          // batas rekam per pertanyaan
+  BITRATE: 24000,          // bitrate audio (kecil = file ringan)
+  BAHASA: "id-ID"
+};
+
+var KPI_LIST = [
+  "Forecast accuracy / bias",
+  "Fill rate / service level",
+  "Out of stock (OOS)",
+  "Inventory days (DOI)",
+  "Aging / expiry / write-off",
+  "Lost sales",
+  "Biaya distribusi",
+  "Lead time supplier",
+  "Akurasi data / sistem"
+];
+
+var QUESTIONS = [
+  { id:"masalah",   judul:"Apa masalah atau hambatannya?",
+    hint:"Ceritakan satu masalah paling mengganggu minggu ini. Sebutkan sedetail mungkin: SKU, channel, supplier, atau proses mana." },
+  { id:"dampak",    judul:"Apa dampaknya, sebisa mungkin dengan angka.",
+    hint:"Contoh: OOS 12% di channel modern trade, forecast bias +18% di kategori A, 3 hari delay kirim ke DC Surabaya." },
+  { id:"upaya",     judul:"Sudah coba apa? Sekarang statusnya bagaimana?",
+    hint:"Apa yang sudah kamu lakukan sendiri, dan kenapa belum selesai. Ini penting supaya tidak dibahas dari nol." },
+  { id:"keputusan", judul:"Butuh keputusan atau bantuan apa dari manager?",
+    hint:"Sebutkan spesifik: keputusan apa, dari siapa, kapan dibutuhkan. Kalau tidak butuh apa pun, bilang saja." }
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+var state = { answers:{}, kpi:[] };
+QUESTIONS.forEach(function(q){ state.answers[q.id] = { text:"", blob:null, detik:0 }; });
+
+var stream = null, recorder = null, chunks = [], recognition = null;
+var activeQ = null, startTs = 0, timerId = null, wantStop = false;
+
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function el(tag, attrs, html){
+  var n = document.createElement(tag);
+  if(attrs) for(var k in attrs){ n.setAttribute(k, attrs[k]); }
+  if(html != null) n.innerHTML = html;
+  return n;
+}
+
+function renderKpi(){
+  var box = document.getElementById("kpis");
+  KPI_LIST.forEach(function(name, i){
+    var lab = el("label", { "class":"chip", "for":"kpi"+i });
+    var cb = el("input", { type:"checkbox", id:"kpi"+i, value:name });
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(name));
+    cb.addEventListener("change", function(){
+      lab.className = "chip" + (cb.checked ? " on" : "");
+      state.kpi = [].slice.call(box.querySelectorAll("input:checked")).map(function(c){ return c.value; });
+      saveDraft();
+    });
+    box.appendChild(lab);
+  });
+}
+
+function renderQuestions(){
+  var host = document.getElementById("questions");
+  QUESTIONS.forEach(function(q, i){
+    var card = el("div", { "class":"card", id:"card-"+q.id });
+    card.innerHTML =
+      '<div class="qhead"><span class="qnum">' + (i+1) + '</span><div>' +
+        '<h2>' + q.judul + ' <span class="req">*</span></h2>' +
+        '<p class="hint">' + q.hint + '</p>' +
+      '</div></div>' +
+      '<div class="ctrl">' +
+        '<button class="btn-rec" data-rec="' + q.id + '"><span class="dot"></span><span data-lbl="' + q.id + '">Rekam</span></button>' +
+        '<span class="timer" id="t-' + q.id + '">0:00</span>' +
+        '<span class="status" id="s-' + q.id + '"></span>' +
+      '</div>' +
+      '<div id="audio-' + q.id + '"></div>' +
+      '<label style="margin-top:12px">Transkrip <span style="font-weight:400;color:var(--muted)">— boleh diperbaiki manual</span></label>' +
+      '<textarea id="tx-' + q.id + '" placeholder="Hasil transkrip muncul di sini saat kamu bicara. Bisa juga langsung ditulis."></textarea>';
+    host.appendChild(card);
+
+    card.querySelector("[data-rec]").addEventListener("click", function(){ toggleRec(q.id); });
+    var ta = card.querySelector("#tx-" + q.id);
+    ta.addEventListener("input", function(){
+      state.answers[q.id].text = ta.value;
+      saveDraft(); updateProgress();
+    });
+  });
+}
+
+function updateProgress(){
+  var n = QUESTIONS.filter(function(q){ return (state.answers[q.id].text || "").trim().length >= 3; }).length;
+  document.getElementById("prog").textContent = n + " dari " + QUESTIONS.length + " pertanyaan terisi";
+}
+
+/* ============================================================
+   DRAFT (localStorage) — biar tidak hilang kalau browser tertutup
+   ============================================================ */
+var DKEY = "lapor-hambatan-draft-v1";
+function saveDraft(){
+  try{
+    var d = {
+      nama: val("nama"), divisi: val("divisi"), urgensi: val("urgensi"),
+      catatan: val("catatan"), kpi: state.kpi, texts:{}
+    };
+    QUESTIONS.forEach(function(q){ d.texts[q.id] = state.answers[q.id].text; });
+    localStorage.setItem(DKEY, JSON.stringify(d));
+  }catch(e){}
+}
+function loadDraft(){
+  var d;
+  try{ d = JSON.parse(localStorage.getItem(DKEY) || "null"); }catch(e){ return; }
+  if(!d) return;
+  set("nama", d.nama); set("divisi", d.divisi); set("urgensi", d.urgensi); set("catatan", d.catatan);
+  (d.kpi || []).forEach(function(name){
+    var cb = [].slice.call(document.querySelectorAll("#kpis input")).filter(function(c){ return c.value === name; })[0];
+    if(cb){ cb.checked = true; cb.parentNode.className = "chip on"; }
+  });
+  state.kpi = d.kpi || [];
+  QUESTIONS.forEach(function(q){
+    var t = (d.texts || {})[q.id] || "";
+    state.answers[q.id].text = t;
+    var ta = document.getElementById("tx-" + q.id);
+    if(ta) ta.value = t;
+  });
+}
+function val(id){ var n = document.getElementById(id); return n ? n.value.trim() : ""; }
+function set(id, v){ var n = document.getElementById(id); if(n && v) n.value = v; }
+
+/* ============================================================
+   REKAM + TRANSKRIP
+   ============================================================ */
+function toggleRec(qid){
+  if(activeQ === qid){ stopRec(); return; }
+  if(activeQ){ stopRec(); return; }
+  startRec(qid);
+}
+
+function startRec(qid){
+  if(!canRecord){ setStatus(qid, "Browser ini tidak mendukung perekaman. Silakan tulis manual di kotak transkrip."); return; }
+  setStatus(qid, "Meminta izin mikrofon…");
+
+  navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true } })
+    .then(function(s){
+      stream = s;
+      chunks = [];
+      wantStop = false;
+
+      var opts = { audioBitsPerSecond: CONFIG.BITRATE };
+      var types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      for(var i=0;i<types.length;i++){
+        if(window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])){ opts.mimeType = types[i]; break; }
+      }
+
+      try{ recorder = new MediaRecorder(stream, opts); }
+      catch(e){ recorder = new MediaRecorder(stream); }
+
+      recorder.ondataavailable = function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+      recorder.onstop = function(){
+        var mime = (recorder.mimeType || "audio/webm").split(";")[0];
+        var blob = new Blob(chunks, { type: mime });
+        state.answers[qid].blob = blob;
+        state.answers[qid].detik = Math.round((Date.now() - startTs) / 1000);
+        var holder = document.getElementById("audio-" + qid);
+        holder.innerHTML = "";
+        var a = el("audio", { controls:"controls", preload:"metadata" });
+        a.src = URL.createObjectURL(blob);
+        holder.appendChild(a);
+        setStatus(qid, "Rekaman tersimpan · " + Math.round(blob.size/1024) + " KB");
+      };
+
+      recorder.start(1000);
+      activeQ = qid; startTs = Date.now();
+      setBtn(qid, true);
+      tick();
+      timerId = setInterval(tick, 250);
+      startSR(qid);
+      setStatus(qid, SR ? "Merekam & menyalin…" : "Merekam (transkrip otomatis tidak tersedia di browser ini)", true);
+    })
+    .catch(function(err){
+      setStatus(qid, "Izin mikrofon ditolak. Aktifkan di setelan browser, atau tulis manual di kotak transkrip.");
+    });
+}
+
+function stopRec(){
+  var qid = activeQ;
+  if(!qid) return;
+  wantStop = true;
+  if(timerId){ clearInterval(timerId); timerId = null; }
+  try{ if(recognition) recognition.stop(); }catch(e){}
+  try{ if(recorder && recorder.state !== "inactive") recorder.stop(); }catch(e){}
+  if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
+  setBtn(qid, false);
+  activeQ = null;
+  updateProgress(); saveDraft();
+}
+
+function tick(){
+  if(!activeQ) return;
+  var s = Math.floor((Date.now() - startTs) / 1000);
+  var m = Math.floor(s/60), r = s % 60;
+  document.getElementById("t-" + activeQ).textContent = m + ":" + (r < 10 ? "0" : "") + r;
+  if(s >= CONFIG.MAX_DETIK){
+    var q = activeQ;
+    stopRec();
+    setStatus(q, "Berhenti otomatis di " + Math.floor(CONFIG.MAX_DETIK/60) + " menit. Cukup sampai sini.");
+  }
+}
+
+function startSR(qid){
+  if(!SR) return;
+  try{
+    recognition = new SR();
+    recognition.lang = CONFIG.BAHASA;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    var ta = document.getElementById("tx-" + qid);
+    var base = ta.value ? ta.value.replace(/\s+$/, "") + " " : "";
+
+    recognition.onresult = function(ev){
+      var fin = "", itm = "";
+      for(var i = ev.resultIndex; i < ev.results.length; i++){
+        var t = ev.results[i][0].transcript;
+        if(ev.results[i].isFinal) fin += t + " "; else itm += t;
+      }
+      if(fin){
+        base = (base + fin).replace(/\s{2,}/g, " ");
+        ta.value = base;
+        state.answers[qid].text = base.trim();
+        saveDraft(); updateProgress();
+      } else if(itm){
+        ta.value = base + itm;
+      }
+      ta.scrollTop = ta.scrollHeight;
+    };
+
+    recognition.onerror = function(ev){
+      if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+        setStatus(qid, "Transkrip otomatis diblokir. Audio tetap terekam — transkrip bisa ditulis manual.", true);
+        recognition = null;
+      }
+    };
+
+    // Chrome sering memutus sesi tiap ~60 detik. Sambung ulang selama masih merekam.
+    recognition.onend = function(){
+      if(!wantStop && activeQ === qid && recognition){
+        try{ recognition.start(); }catch(e){}
+      }
+    };
+
+    recognition.start();
+  }catch(e){ recognition = null; }
+}
+
+function setBtn(qid, recording){
+  var b = document.querySelector('[data-rec="' + qid + '"]');
+  var l = document.querySelector('[data-lbl="' + qid + '"]');
+  if(!b) return;
+  b.className = "btn-rec" + (recording ? " stop" : "");
+  if(l) l.textContent = recording ? "Selesai" : (state.answers[qid].blob ? "Rekam ulang" : "Rekam");
+  // Kunci tombol lain saat sedang merekam
+  QUESTIONS.forEach(function(q){
+    if(q.id === qid) return;
+    var ob = document.querySelector('[data-rec="' + q.id + '"]');
+    if(ob) ob.disabled = recording;
+  });
+}
+
+function setStatus(qid, msg, live){
+  var n = document.getElementById("s-" + qid);
+  if(n){ n.textContent = msg; n.className = "status" + (live ? " live" : ""); }
+}
+
+/* ============================================================
+   KIRIM
+   ============================================================ */
+function blobToB64(blob){
+  return new Promise(function(res, rej){
+    if(!blob) return res(null);
+    var fr = new FileReader();
+    fr.onload = function(){ res(String(fr.result).split(",")[1] || null); };
+    fr.onerror = rej;
+    fr.readAsDataURL(blob);
+  });
+}
+
+function validate(){
+  var miss = [];
+  if(!val("nama")) miss.push("Nama");
+  if(!val("divisi")) miss.push("Divisi");
+  if(!val("urgensi")) miss.push("Urgensi");
+  if(!state.kpi.length) miss.push("KPI terdampak");
+  QUESTIONS.forEach(function(q, i){
+    if((state.answers[q.id].text || "").trim().length < 3) miss.push("Pertanyaan " + (i+1));
+  });
+  return miss;
+}
+
+function showErr(msg){
+  var n = document.getElementById("sendErr");
+  n.innerHTML = msg;
+  n.className = "alert err";
+  if(n.scrollIntoView){ try{ n.scrollIntoView({ behavior:"smooth", block:"center" }); }catch(e){} }
+}
+
+document.getElementById("send").addEventListener("click", function(){
+  if(activeQ){ showErr("Masih ada rekaman berjalan. Tekan <b>Selesai</b> dulu."); return; }
+
+  var miss = validate();
+  if(miss.length){ showErr("Belum lengkap: <b>" + miss.join(", ") + "</b>"); return; }
+
+  var btn = this;
+  btn.disabled = true; btn.textContent = "Mengirim…";
+  document.getElementById("sendErr").className = "alert err hide";
+
+  var payload = {
+    dikirim: new Date().toISOString(),
+    nama: val("nama"),
+    divisi: val("divisi"),
+    periode: val("periode"),
+    urgensi: val("urgensi"),
+    kpi: state.kpi,
+    catatan: val("catatan"),
+    answers: []
+  };
+
+  Promise.all(QUESTIONS.map(function(q){
+    return blobToB64(state.answers[q.id].blob).then(function(b64){
+      return {
+        id: q.id,
+        pertanyaan: q.judul,
+        teks: (state.answers[q.id].text || "").trim(),
+        detik: state.answers[q.id].detik || 0,
+        mime: state.answers[q.id].blob ? state.answers[q.id].blob.type : null,
+        audio: b64
+      };
+    });
+  })).then(function(list){
+    payload.answers = list;
+    if(!CONFIG.ENDPOINT) return fallbackDownload(payload);
+    return fetch(CONFIG.ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, // hindari CORS preflight
+      body: JSON.stringify(payload)
+    }).then(function(r){ return r.text(); }).then(function(t){
+      var ok = false;
+      try{ ok = !!JSON.parse(t).ok; }catch(e){ ok = /ok/i.test(t); }
+      if(!ok) throw new Error(t || "Gagal");
+      finish("Laporan kamu sudah masuk arsip tim.");
+    });
+  }).catch(function(err){
+    btn.disabled = false; btn.textContent = "Kirim laporan";
+    showErr("Gagal mengirim ke server (" + (err && err.message ? err.message : "koneksi") +
+            "). Laporan diunduh sebagai file — kirimkan file itu ke manager.");
+    fallbackDownload(payload);
+  });
+});
+
+function fallbackDownload(payload){
+  var name = "lapor-" + (payload.periode || "").replace(/\W+/g, "") + "-" +
+             payload.divisi.replace(/\W+/g, "") + "-" + payload.nama.replace(/\W+/g, "_") + ".json";
+  var blob = new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  finish("File laporan sudah terunduh: <b>" + name + "</b>. Kirimkan file ini ke manager / folder shared tim.");
+}
+
+function finish(msg){
+  try{ localStorage.removeItem(DKEY); }catch(e){}
+  document.getElementById("app").className = "wrap hide";
+  document.getElementById("bar").className = "bar hide";
+  document.getElementById("doneMsg").innerHTML = msg;
+  document.getElementById("doneView").className = "wrap done";
+  window.scrollTo(0, 0);
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function isoWeek(d){
+  var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  var day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return { w: Math.ceil((((t - y0) / 86400000) + 1) / 7), y: t.getUTCFullYear() };
+}
+
+(function init(){
+  var wk = isoWeek(new Date());
+  document.getElementById("periode").value = "W" + (wk.w < 10 ? "0" : "") + wk.w + " " + wk.y;
+
+  renderKpi();
+  renderQuestions();
+  loadDraft();
+  updateProgress();
+
+  ["nama","divisi","urgensi","catatan"].forEach(function(id){
+    document.getElementById(id).addEventListener("change", saveDraft);
+    document.getElementById(id).addEventListener("input", saveDraft);
+  });
+
+  var warns = [];
+  if(location.protocol === "file:") warns.push("Buka lewat link https (GitHub Pages), bukan file lokal — mikrofon hanya aktif di https.");
+  if(!canRecord) warns.push("Browser ini tidak bisa merekam audio. Pakai Chrome (Android/desktop) atau Safari terbaru (iPhone).");
+  else if(!SR) warns.push("Transkrip otomatis tidak tersedia di browser ini — audio tetap terekam, transkrip bisa ditulis manual. Untuk transkrip otomatis pakai Chrome atau Edge.");
+  if(warns.length){
+    var n = document.getElementById("browserWarn");
+    n.innerHTML = warns.join("<br>");
+    n.className = "alert warn";
+  }
+})();
+</script>
+</body>
+</html>
